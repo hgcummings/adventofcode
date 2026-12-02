@@ -15,6 +15,11 @@ public class Tally<TKey> : IEnumerable<KeyValuePair<TKey, long>> where TKey : no
     public TKey Highest => _table.MaxBy(entry => entry.Value).Key;
     public TKey Lowest => _table.MinBy(entry => entry.Value).Key;
 
+    public IEnumerable<TKey> Ranking =>
+        _table
+            .OrderByDescending(entry => entry.Value)
+            .Select(entry => entry.Key);
+    
     public long Total => _table.Sum(entry => entry.Value);
     public long HighestValue => _table.Max(entry => entry.Value);
 

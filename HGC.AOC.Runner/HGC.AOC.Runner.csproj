@@ -13,6 +13,7 @@
       <ProjectReference Include="..\HGC.AOC.2023\HGC.AOC.2023.csproj" />
       <ProjectReference Include="..\HGC.AOC.2024\HGC.AOC.2024.csproj" />
       <ProjectReference Include="..\HGC.AOC.2025\HGC.AOC.2025.csproj" />
+      <ProjectReference Include="..\HGC.AOC.2026\HGC.AOC.2026.csproj" />
       <ProjectReference Include="..\HGC.AOC.Common\HGC.AOC.Common.csproj" />
     </ItemGroup>
 
