@@ -12,27 +12,31 @@ public class Part2 : ISolution
         var instructions = this.ReadInput().SplitBySpaces()
             .Select(ParseInstruction).ToList();
 
-        var reachableNumbers = new HashSet<string>();
-        reachableNumbers.Add("0");
-        bool added;
+        var reachable = new HashSet<string> { "0" };
+        var untested = new List<string> { "0" };
 
-        do
+        while (untested.Count != 0)
         {
-            added = false;
-            foreach (var value in reachableNumbers.ToList())
+            var newUntested = new List<string>();
+            foreach (var value in untested)
             {
                 foreach (var instr in instructions)
                 {
                     var newValue = instr.Apply(value);
                     if (newValue.Length <= 4)
                     {
-                        added |= reachableNumbers.Add(newValue);
+                        if (reachable.Add(newValue))
+                        {
+                            newUntested.Add(newValue);
+                        }
                     }
                 }
             }
-        } while (added);
 
-        return reachableNumbers.Select(Int64.Parse).Sum();
+            untested = newUntested;
+        }
+
+        return reachable.Select(Int64.Parse).Sum();
     }
 
     static readonly Regex ReplacePattern = new(@"\[([0-9])->([0-9])\]");
