@@ -11,6 +11,11 @@ public struct LongRange
     {
         return new LongRange(from, toInc + 1);
     }
+    
+    public static LongRange FromToExclusive(long from, long toExc)
+    {
+        return new LongRange(from, toExc);
+    }
         
     private LongRange(long from, long toExc)
     {
