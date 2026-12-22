@@ -19,10 +19,18 @@
       <EmbeddedResource Include="05\input.txt" />
       <EmbeddedResource Include="06\input.txt" />
       <EmbeddedResource Include="07\input.txt" />
+      <EmbeddedResource Include="09\example.txt" />
+      <EmbeddedResource Include="09\input.txt" />
     </ItemGroup>
 
     <ItemGroup>
       <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+      <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+    </ItemGroup>
+
+
+    <ItemGroup>
+      <Folder Include="09\sprites\" />
     </ItemGroup>
 
 </Project>

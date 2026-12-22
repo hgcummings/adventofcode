@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Drawing;
 using HGC.AOC.Common;
 
@@ -6,12 +7,29 @@ namespace HGC.AOC._2026._09;
 
 public class Part2 : ISolution
 {
+    const bool SaveVisualisation = false;
+    readonly Stopwatch stopwatch = new();
+    readonly List<FailedAttempt> failedAttempts = [];
+
     public object? Answer()
     {
+        stopwatch.Restart();
+        failedAttempts.Clear();
         var board = this.ReadInputLines()
-            .Select(line => line.ToList()).ToList();
+            .Select(line =>
+            {
+                var row = new BoardRow(line.Length, stopwatch);
+                for (var i = 0; i < line.Length; ++i)
+                {
+                    row[i] = line[i];
+                }
+
+                return row;
+            }).ToList();
+        var parsedAt = stopwatch.ElapsedTicks;
         
         Expand(board, CompleteConstrained);
+        var expandedAt = stopwatch.ElapsedTicks;
 
         var undefinedPoints = new HashSet<Point>();
 
@@ -59,9 +77,17 @@ public class Part2 : ISolution
         
         Console.WriteLine($"{regions.Count} regions");
 
+        var regionEnumerations = new List<RegionEnumeration>();
         var regionCompletions =
             regions.Select(r =>
-                Completions(r, board, ImmutableDictionary<Point, char>.Empty).ToList()).ToList();
+                {
+                    var startedAt = stopwatch.ElapsedTicks;
+                    var completions = Completions(r, board, ImmutableDictionary<Point, char>.Empty).ToList();
+                    regionEnumerations.Add(new RegionEnumeration(startedAt, stopwatch.ElapsedTicks, r));
+                    return completions;
+                })
+                .OrderBy(c => c.Count).ToList();
+        var enumeratedAt = stopwatch.ElapsedTicks;
         
         for (var maxLength = 16; regionCompletions.Any(c => c.Count > 1); maxLength *= 2)
         {
@@ -84,13 +110,25 @@ public class Part2 : ISolution
                 }
             }
         }
-        
+
+        if (SaveVisualisation)
+        {
+            var solvedAt = stopwatch.ElapsedTicks;
+            Visualisation.Save(board, regionEnumerations, failedAttempts,
+            [
+                ("PARSE INPUT", parsedAt, SlowdownFactor: 2700, PauseAfter: true),
+                ("COMPLETE CONSTRAINED CELLS", expandedAt, SlowdownFactor: 900, PauseAfter: true),
+                ("ENUMERATE OPTIONS TO COMPLETE EACH REGION", enumeratedAt, SlowdownFactor: 33, PauseAfter: false),
+                ("ELIMINATE OPTIONS CAUSING LOOPS", solvedAt, SlowdownFactor: 100, PauseAfter: false)
+            ]);
+        }
+
         return PrintTime(board);
     }
 
     bool CausesLoop(
         IDictionary<Point, char> completion,
-        List<List<char>> board,
+        List<BoardRow> board,
         int maxLength)
     {
         var tested = new HashSet<(Point, Point)>();
@@ -116,6 +154,14 @@ public class Part2 : ISolution
             var next = GetNext(curr, prev, value);
             if (visited.Contains(next))
             {
+                if (SaveVisualisation)
+                {
+                    // Don't count the cost of recording the attempt
+                    stopwatch.Stop();
+                    failedAttempts.Add(new FailedAttempt(
+                        stopwatch.ElapsedTicks, completion, visited.Add(curr)));
+                    stopwatch.Start();
+                }
                 return true;
             }
             return PathFormsLoop(next, curr, visited.Add(curr));
@@ -164,7 +210,7 @@ public class Part2 : ISolution
         };
     }
     
-    IEnumerable<Point> GetNeighbours(Point p, List<List<char>> board)
+    IEnumerable<Point> GetNeighbours(Point p, List<BoardRow> board)
     {
         if (p.Y > 0)
         {
@@ -189,7 +235,7 @@ public class Part2 : ISolution
 
     IEnumerable<IDictionary<Point, char>> Completions(
         HashSet<Point> region,
-        List<List<char>> board,
+        List<BoardRow> board,
         ImmutableDictionary<Point, char> partial)
     {
         if (partial.Count == region.Count)
@@ -218,7 +264,7 @@ public class Part2 : ISolution
         }
     }
 
-    bool Expand(List<List<char>> board, Func<List<List<char>>, int, int, bool> updateCell)
+    bool Expand(List<BoardRow> board, Func<List<BoardRow>, int, int, bool> updateCell)
     {
         bool updated;
         bool anyUpdated = false;
@@ -243,7 +289,7 @@ public class Part2 : ISolution
         return anyUpdated;
     }
     
-    bool CompleteConstrained(List<List<char>> board, int x, int y)
+    bool CompleteConstrained(List<BoardRow> board, int x, int y)
     {
         var candidates = PossibleValues(x, y, board);
         if (candidates.Length > 1)
@@ -278,7 +324,7 @@ public class Part2 : ISolution
     }
 
     char[] PossibleValues(
-        int x, int y, List<List<char>> board)
+        int x, int y, List<BoardRow> board)
     {
         return PossibleValues(
             x,
@@ -333,7 +379,7 @@ public class Part2 : ISolution
         return PossibleValuesLookup[possibleValuesMask];
     }
 
-    long PrintTime(List<List<char>> board)
+    long PrintTime(List<BoardRow> board)
     {
         long total = 0;
         for (var y = 0; y < board.Count; ++y)
@@ -356,5 +402,29 @@ public class Part2 : ISolution
 
         return total;
     }
-    
+
+    internal record RegionEnumeration(
+        long StartedAt, long CompletedAt, IReadOnlyCollection<Point> Region);
+
+    internal record FailedAttempt(
+        long Timestamp, IDictionary<Point, char> Completion, IReadOnlyCollection<Point> Visited);
+
+    internal class BoardRow(int length, Stopwatch stopwatch)
+    {
+        readonly char[] values = new char[length];
+        readonly long[] timestamps = new long[length];
+
+        public char this[int i]
+        {
+            get => values[i];
+            set {
+                values[i] = value;
+                timestamps[i] = stopwatch.ElapsedTicks;
+            }
+        }
+
+        public long GetTimestamp(int i) => timestamps[i];
+
+        public int Count => length;
+    }
 }
