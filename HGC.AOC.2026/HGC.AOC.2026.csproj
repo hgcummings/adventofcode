@@ -21,6 +21,10 @@
       <EmbeddedResource Include="07\input.txt" />
       <EmbeddedResource Include="09\example.txt" />
       <EmbeddedResource Include="09\input.txt" />
+      <EmbeddedResource Include="10\input.txt" />
+      <EmbeddedResource Include="11\input.txt" />
+      <EmbeddedResource Include="12\input.txt" />
+      <None Remove="12\exampleExpansion.txt" />
     </ItemGroup>
 
     <ItemGroup>
@@ -28,6 +32,10 @@
       <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
     </ItemGroup>
 
+    <ItemGroup>
+      <None Remove="12\example.txt" />
+      <EmbeddedResource Include="12\example.txt" />
+    </ItemGroup>
 
     <ItemGroup>
       <Folder Include="09\sprites\" />
