@@ -46,16 +46,17 @@ public class Part2 : ISolution
         }
         
         maps.Add(new Map(robots.ToArray(), walls, homes.ToArray()));
-
-        return maps.AsParallel().Product(InstructionCount);
-    }
-
-    int HScore(Point[] robots, Point[] homes)
-    {
-        // Assumption that robots appear in the same order as their homes 
-        return robots.Zip(homes).Max(((Point r, Point h) pair) =>
-             (pair.h.X - pair.r.X) + (pair.h.Y - pair.r.Y)
-        );
+        
+        var completed = 0;
+        return maps
+            .AsParallel()
+            .Select(map =>
+            {
+                var count = InstructionCount(map);
+                var done = Interlocked.Increment(ref completed);
+                progress.Report($"{done}/{maps.Count} maps", done, maps.Count);
+                return count;
+            }).Product();
     }
 
     bool IsComplete(Point[] robots, Point[] homes)
@@ -73,6 +74,43 @@ public class Part2 : ISolution
 
     long InstructionCount(Map map)
     {
+        var pathDistances = new List<Dictionary<Point, int>>();
+
+        int HScore(Point[] robots, Point[] homes)
+        {
+            // Assumption that robots appear in the same order as their homes 
+            return robots.Select((r, i) => pathDistances[i][r]).Max();
+        }
+        
+        for (var i = 0; i < map.Robots.Length; ++i)
+        {
+            var cache = new Dictionary<Point, int>
+            {
+                [map.Homes[i]] = 0
+            };
+            pathDistances.Add(cache);
+
+            var frontier = new List<Point> { map.Homes[i] };
+
+            while (frontier.Count > 0)
+            {
+                var newFrontier = new List<Point>();
+                foreach (var p in frontier)
+                {
+                    foreach (var n in GetNeighbours(p, map.Walls))
+                    {
+                        if (!cache.ContainsKey(n))
+                        {
+                            cache[n] = cache[p] + 1;
+                            newFrontier.Add(n);
+                        }
+                    }
+                }
+
+                frontier = newFrontier;
+            }
+        }
+        
         var openSet = new PriorityQueue<Point[], int>();
 
         var start = map.Robots.ToArray();
@@ -86,7 +124,6 @@ public class Part2 : ISolution
             var current = openSet.Dequeue();
             if (IsComplete(current, map.Homes))
             {
-                Console.WriteLine(gScore[current]);
                 return gScore[current];
             }
 
@@ -102,6 +139,14 @@ public class Part2 : ISolution
         }
 
         return int.MaxValue;
+    }
+
+    IEnumerable<Point> GetNeighbours(Point p, HashSet<Point> walls)
+    {
+        if (!walls.Contains(p with { X = p.X - 1 })) yield return p with { X = p.X - 1 };
+        if (!walls.Contains(p with { X = p.X + 1 })) yield return p with { X = p.X + 1 };
+        if (!walls.Contains(p with { Y = p.Y - 1 })) yield return p with { Y = p.Y - 1 };
+        if (!walls.Contains(p with { Y = p.Y + 1 })) yield return p with { Y = p.Y + 1 };
     }
 
     IEnumerable<Point[]> GetNeighbours(Point[] robots, HashSet<Point> walls)
