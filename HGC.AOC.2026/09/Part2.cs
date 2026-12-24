@@ -10,9 +10,12 @@ public class Part2 : ISolution
     const bool SaveVisualisation = false;
     readonly Stopwatch stopwatch = new();
     readonly List<FailedAttempt> failedAttempts = [];
+    ProgressReporter Progress;
+    int UndefinedCount;
 
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
+        Progress = progress;
         stopwatch.Restart();
         failedAttempts.Clear();
         var board = this.ReadInputLines()
@@ -27,7 +30,8 @@ public class Part2 : ISolution
                 return row;
             }).ToList();
         var parsedAt = stopwatch.ElapsedTicks;
-        
+
+        UndefinedCount = board.Sum(r => r.CountIf('.'));
         Expand(board, CompleteConstrained);
         var expandedAt = stopwatch.ElapsedTicks;
 
@@ -43,8 +47,7 @@ public class Part2 : ISolution
                 }
             }
         }
-
-        Console.WriteLine($"{undefinedPoints.Count} undefined points");
+        
         var regions = new List<HashSet<Point>>();
         while (undefinedPoints.Count > 0)
         {
@@ -75,8 +78,6 @@ public class Part2 : ISolution
             regions.Add(region);
         }
         
-        Console.WriteLine($"{regions.Count} regions");
-
         var regionEnumerations = new List<RegionEnumeration>();
         var regionCompletions =
             regions.Select(r =>
@@ -87,6 +88,7 @@ public class Part2 : ISolution
                     return completions;
                 })
                 .OrderBy(c => c.Count).ToList();
+        
         var enumeratedAt = stopwatch.ElapsedTicks;
         
         for (var maxLength = 16; regionCompletions.Any(c => c.Count > 1); maxLength *= 2)
@@ -107,8 +109,11 @@ public class Part2 : ISolution
                     {
                         board[entry.Key.Y][entry.Key.X] = entry.Value;
                     }
+                    var defined = UndefinedCount - board.Sum(r => r.CountIf('.'));
+                    Progress.Report(defined.ToString(), defined, UndefinedCount);
                 }
             }
+            
         }
 
         if (SaveVisualisation)
@@ -284,6 +289,8 @@ public class Part2 : ISolution
             }
 
             anyUpdated |= updated;
+            var defined = UndefinedCount - board.Sum(r => r.CountIf('.'));
+            Progress.Report(defined.ToString(), defined, UndefinedCount);
         } while (updated);
 
         return anyUpdated;
@@ -425,6 +432,11 @@ public class Part2 : ISolution
 
         public long GetTimestamp(int i) => timestamps[i];
 
+        public int CountIf(char value)
+        {
+            return values.Count(c => c == value);
+        }
+        
         public int Count => length;
     }
 }

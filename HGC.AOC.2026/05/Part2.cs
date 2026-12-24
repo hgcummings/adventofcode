@@ -7,7 +7,7 @@ namespace HGC.AOC._2026._05;
 
 public class Part2 : ISolution
 {
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
         var instructions = this.ReadInput().SplitBySpaces()
             .Select(ParseInstruction).ToList();
@@ -15,6 +15,7 @@ public class Part2 : ISolution
         var reachable = new HashSet<string> { "0" };
         var untested = new List<string> { "0" };
 
+        var i = 0;
         while (untested.Count != 0)
         {
             var newUntested = new List<string>();
@@ -28,6 +29,7 @@ public class Part2 : ISolution
                         if (reachable.Add(newValue))
                         {
                             newUntested.Add(newValue);
+                            progress.Report(newValue, ++i, 10000);
                         }
                     }
                 }

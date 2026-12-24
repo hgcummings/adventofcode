@@ -11,7 +11,7 @@ public class Part2 : ISolution
     static Regex RelativeRegex = new Regex("(?'Key'[A-Z]+) is (?'X'[+-][0-9]+),(?'Y'[+-][0-9]+) from (?'FromKey'[A-Z]+)");
     static Regex BetweenRegex = new Regex("(?'Key'[A-Z]+) is between (?'FromKey'[A-Z]+) and (?'ToKey'[A-Z]+)");
     
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
         var known = new Dictionary<string, Point>();
         var variables = new HashSet<string>();
@@ -127,6 +127,8 @@ public class Part2 : ISolution
                     between.Remove(entry);
                 }
             }
+            
+            progress.Report(known.Count.ToString(), known.Count, variables.Count);
         } while (resolvedNew);
 
         var unknowns = variables.Where(v => !known.ContainsKey(v)).ToList();

@@ -4,8 +4,10 @@ namespace HGC.AOC._2026._06;
 
 public class Part2 : ISolution
 {
-    public object? Answer()
+    ProgressReporter Progress;
+    public object? Answer(ProgressReporter progress)
     {
+        Progress = progress;
         for (var corner = 0; corner < 4; ++corner)
         {
             for (var flip = 0; flip < 2; ++flip)
@@ -112,6 +114,7 @@ public class Part2 : ISolution
                     y2026 = y;
                 }
 
+                Progress.Report(unplaced.Count.ToString(), x * (y + 1), size * size * 8);
                 unplaced.Remove(grid[x, y]);
             }
 

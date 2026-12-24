@@ -1,11 +1,12 @@
-﻿using System.Drawing;
+﻿using System.Collections.Immutable;
+using System.Drawing;
 using HGC.AOC.Common;
 
 namespace HGC.AOC._2026._10;
 
 public class Part2 : ISolution
 {
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
         var maps = new List<Map>();
         var robots = new List<Point>();

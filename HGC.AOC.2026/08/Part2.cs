@@ -17,7 +17,7 @@ public class Part2 : ISolution
     const long Start = 1351L + 100000000000000L;
     const int Length = 16;
     
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
         var lengths = new List<long>();
         var length = Seed.Length * 1L;
@@ -41,14 +41,13 @@ public class Part2 : ISolution
             return CharAtPosition(sourcePos);
         }
 
-        var builder = new StringBuilder();
+        var solution = "";
         for (var i = 0; i < Length; ++i)
         {
             var next = CharAtPosition(Start + i - 1);
-            builder.Append(next);
-            Console.Write(next);
+            solution += next;
+            progress.Report(solution, i, Length);
         }
-        Console.WriteLine();
-        return builder.ToString();
+        return solution;
     }
 }

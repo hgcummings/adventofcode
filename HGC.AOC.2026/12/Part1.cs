@@ -10,12 +10,11 @@ public class Part1 : ISolution
     readonly List<Side> AllSides = Enum.GetValuesAsUnderlyingType<Side>()
         .Cast<Side>().OrderBy(s => s.ToString()).ToList();
     
-    long MapSize;
     int RoomSize;
     Dictionary<char, Room> Rooms = new();
     Dictionary<PathKey, long?> PathCosts = new();
     
-    public object? Answer()
+    public object? Answer(ProgressReporter progress)
     {
         Room currentRoom = null;
         foreach (var line in this.ReadInputLines("input.txt"))
@@ -57,8 +56,9 @@ public class Part1 : ISolution
                 }
             }
         }
-        
-        Console.WriteLine($"0: {PathCosts[new PathKey(0, 'T', Side.West, Side.East)]}");
+
+        progress.Report(
+            $"0: {PathCosts[new PathKey(0, 'T', Side.West, Side.East)]}", 0, Expansions + 1);
         
         for (var level = 1; level <= Expansions; ++level)
         {
@@ -82,8 +82,10 @@ public class Part1 : ISolution
                 }
             }
 
-            Console.WriteLine(
-                $"{level}: {PathCosts[new PathKey(level, 'T', Side.West, Side.East)]}");
+            
+            progress.Report(
+                $"{level}: {PathCosts[new PathKey(level, 'T', Side.West, Side.East)]}",
+                level, Expansions + 1);
         }
 
         return FindPath(Expansions + 1, Rooms['T'].RecursiveDef, Side.West, Side.East);
