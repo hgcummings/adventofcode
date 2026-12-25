@@ -6,7 +6,7 @@ public class Part2 : ISolution
 {
     static readonly List<string> Map = [];
 
-    public object? Answer(ProgressReporter progress)
+    public object? Answer()
     {
         foreach (var line in this.ReadInputLines())
         {
@@ -63,7 +63,6 @@ public class Part2 : ISolution
                     }
                     
                 }
-                progress.Report(squares.ToString(), ++i, height * width);
             }
         }
         

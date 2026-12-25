@@ -7,11 +7,8 @@ namespace HGC.AOC._2026._04;
 
 public class Part2 : ISolution
 {
-    ProgressReporter Progress;
-    
-    public object? Answer(ProgressReporter progress)
+    public object? Answer()
     {
-        Progress = progress;
         var builder = new StringBuilder();
         foreach (var line in this.ReadInputLines())
         {
@@ -51,7 +48,6 @@ public class Part2 : ISolution
             if (candidate[i % length] == '?')
             {
                 candidate[i % length] = line[i];
-                Progress.Report(String.Join("", candidate), length, line.Length);
                 continue;
             }
 

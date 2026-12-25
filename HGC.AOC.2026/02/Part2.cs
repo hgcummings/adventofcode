@@ -7,7 +7,7 @@ public class Part2 : ISolution
     const string Order = "roygbv";
     const string Rank = "rvbgyo";
     
-    public object? Answer(ProgressReporter progress)
+    public object? Answer()
     {
         var instructions = this.ReadInput().Trim();
         long distance = 0;
@@ -19,7 +19,6 @@ public class Part2 : ISolution
             var next = Order.IndexOf(step);
             distance += next > current ? next - current : 6 + next - current;
             current = next;
-            progress.Report(distance.ToString(), ++i, instructions.Length);
         }
 
         return distance;

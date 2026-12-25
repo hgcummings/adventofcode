@@ -11,7 +11,7 @@ public class Part2 : ISolution
         public long? LessThan { get; } = lessThan;
     }
 
-    public object? Answer(ProgressReporter progress)
+    public object? Answer()
     {
         var instructions = new List<Instruction>();
 
@@ -100,7 +100,6 @@ public class Part2 : ISolution
                     values.RemoveAt(i+1);
                 }
             }
-            progress.Report(idx.ToString(), ++idx, instructions.Count);
         }
 
         return values.Sum(r => r.ToExc - r.From);

@@ -4,16 +4,14 @@ namespace HGC.AOC._2026._01;
 
 public class Part2 : ISolution
 {
-    public object? Answer(ProgressReporter progress)
+    public object? Answer()
     {
         var tally = new Tally<long>();
 
-        var lines = this.ReadInputLines("input.txt").ToList();
-        for (var i = 0; i < lines.Count; ++i)
+        var lines = this.ReadInputLines().ToList();
+        foreach (var line in lines)
         {
-            var value = long.Parse(lines[i]);
-            tally.Increment(value);
-            progress.Report(i.ToString(), i, lines.Count);
+            tally.Increment(Int64.Parse(line));
         }
         
         return tally.Ranking.Reverse().Take(3).Product();
