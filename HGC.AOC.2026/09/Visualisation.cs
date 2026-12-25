@@ -1,10 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Gif;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing.Processors.Quantization;
+using StbImageNext;
 
 namespace HGC.AOC._2026._09;
 
@@ -24,9 +20,6 @@ static class Visualisation
     // Fixed pause between phases of the solution
     const int PhasePauseDelay = 100;
 
-    // Number of frames held in memory at once
-    const int BatchSize = 50;
-
     const int BarHeight = 36;
     const int TextScale = 3;
     const int TextMargin = 8;
@@ -34,15 +27,11 @@ static class Visualisation
     const char Unset = '0';
     const char ActiveRegion = '+';
 
-    const byte GifTrailer = 0x3B;
-    const int LoopExtensionLength = 19;
-    static ReadOnlySpan<byte> LoopExtensionStart => [0x21, 0xFF, 0x0B];
-
-    static readonly Rgba32 PipeColour = new(0xff, 0xd8, 0x00);
-    static readonly Rgba32 BarColour = new(0x20, 0x20, 0x20);
-    static readonly Rgba32 TextColour = new(0xff, 0xff, 0xff);
-    static readonly Rgba32 LoopColour = new(0xff, 0x00, 0x00);
-    static readonly Rgba32 CompletionColour = new(0x00, 0x80, 0xff);
+    static readonly Colour PipeColour = new(0xff, 0xd8, 0x00);
+    static readonly Colour BarColour = new(0x20, 0x20, 0x20);
+    static readonly Colour TextColour = new(0xff, 0xff, 0xff);
+    static readonly Colour LoopColour = new(0xff, 0x00, 0x00);
+    static readonly Colour CompletionColour = new(0x00, 0x80, 0xff);
 
     public static void Save(
         List<Part2.BoardRow> board,
@@ -98,7 +87,7 @@ static class Visualisation
         // Finish on a frame with no changes, showing just the completed board
         var finalFrameNumber = (int)playbackPositions.Values.Max() + 1;
 
-        using var canvas = new Image<Rgba32>(board[0].Count * CellSize, board.Count * CellSize + BarHeight);
+        var canvas = new Colour[board[0].Count * CellSize, board.Count * CellSize + BarHeight];
         for (var y = 0; y < board.Count; ++y)
         {
             for (var x = 0; x < board[y].Count; ++x)
@@ -113,20 +102,12 @@ static class Visualisation
         var palette = sprites.Values
             .Concat(loopSprites.Values)
             .Concat(completionSprites.Values)
-            .SelectMany(s => s.Cast<Rgba32>())
-            .Concat([BarColour, TextColour])
-            .Distinct()
-            .Select(c => Color.FromPixel(c))
-            .ToArray();
-        var encoder = new GifEncoder
-        {
-            ColorTableMode = FrameColorTableMode.Global,
-            Quantizer = new PaletteQuantizer(palette, new QuantizerOptions { Dither = null })
-        };
+            .SelectMany(s => s.Cast<Colour>())
+            .Concat([BarColour, TextColour]);
 
         var path = Path.Combine(directory, fileName);
         using var output = File.Create(path);
-        var batch = CreateBatch(canvas.Size);
+        using var gif = new GifWriter(output, canvas.GetLength(0), canvas.GetLength(1), palette);
 
         // Failed attempts are shown while they're being checked, i.e. from the previous failure (or the start
         // of the phase) up to the frame in which they failed
@@ -138,7 +119,6 @@ static class Visualisation
         var clock = new PlaybackClock(playbackPositions);
         var frameCount = 0;
         var previousBar = ("", "");
-        ImageFrame<Rgba32>? frame = null;
         for (var frameNumber = 0; frameNumber <= finalFrameNumber; ++frameNumber)
         {
             var isFinal = frameNumber == finalFrameNumber;
@@ -161,9 +141,9 @@ static class Visualisation
             previousAttemptFrame = attemptFrame;
 
             // If nothing is different then show the previous frame for longer
-            if (frame != null && !isFinal && !hasChanges && bar == previousBar)
+            if (frameCount > 0 && !isFinal && !hasChanges && bar == previousBar)
             {
-                frame.Metadata.GetGifMetadata().FrameDelay += FrameDelay;
+                gif.ExtendLastFrame(FrameDelay);
                 continue;
             }
 
@@ -218,57 +198,12 @@ static class Visualisation
                 }
             }
 
-            if (batch.Frames.Count > BatchSize)
-            {
-                AppendBatch(output, batch, encoder);
-                batch.Dispose();
-                batch = CreateBatch(canvas.Size);
-            }
-
-            frame = batch.Frames.AddFrame(canvas.Frames.RootFrame);
-            frame.Metadata.GetGifMetadata().FrameDelay = isFinal ? FinalFrameDelay : FrameDelay;
+            gif.AddFrame(canvas, isFinal ? FinalFrameDelay : FrameDelay);
             ++frameCount;
         }
 
-        AppendBatch(output, batch, encoder);
-        batch.Dispose();
-        output.WriteByte(GifTrailer);
-
         Console.WriteLine(
             $"Saved {frameCount} frames ({finalFrameNumber * FrameDelay / 100.0}s + hold) to {path}");
-    }
-
-    static Image<Rgba32> CreateBatch(Size size)
-    {
-        var batch = new Image<Rgba32>(size.Width, size.Height);
-        batch.Metadata.GetGifMetadata().RepeatCount = 0; // Loop forever
-        return batch;
-    }
-
-    // Encodes the batch as a GIF of its own, then appends its frames to the output. This works because
-    // every batch has the same size and global palette, so only the first batch's header is needed.
-    static void AppendBatch(Stream output, Image<Rgba32> batch, GifEncoder encoder)
-    {
-        batch.Frames.RemoveFrame(0); // The blank frame that the image was created with
-
-        using var stream = new MemoryStream();
-        batch.SaveAsGif(stream, encoder);
-        var bytes = stream.ToArray().AsSpan();
-
-        // 13 byte header, then a table of 2^(n+1) 3-byte colours, where n is the low 3 bits of byte 10
-        var headerLength = 13 + 3 * (2 << (bytes[10] & 0b111));
-        if (output.Position == 0)
-        {
-            output.Write(bytes[..headerLength]);
-        }
-
-        var body = bytes[headerLength..^1]; // Excluding the trailer
-        if (output.Position > headerLength && body.StartsWith(LoopExtensionStart))
-        {
-            body = body[LoopExtensionLength..];
-        }
-
-        output.Write(body);
     }
 
     // Maps each timestamp to its position in the playback, in frames. Each phase is slowed down by its own
@@ -311,24 +246,25 @@ static class Visualisation
         return positions;
     }
 
-    static Rgba32[,] LoadSprite(string path)
+    static Colour[,] LoadSprite(string path)
     {
-        using var image = Image.Load<Rgba32>(path);
-        var pixels = new Rgba32[SpriteSize, SpriteSize];
+        var image = ImageResult.FromMemory(File.ReadAllBytes(path), ColorComponents.RedGreenBlue);
+        var pixels = new Colour[SpriteSize, SpriteSize];
         for (var y = 0; y < SpriteSize; ++y)
         {
             for (var x = 0; x < SpriteSize; ++x)
             {
-                pixels[x, y] = image[x, y];
+                var i = (y * image.Width + x) * 3;
+                pixels[x, y] = new Colour(image.Data[i], image.Data[i + 1], image.Data[i + 2]);
             }
         }
 
         return pixels;
     }
 
-    static Rgba32[,] Recolour(Rgba32[,] sprite, Rgba32 pipeColour)
+    static Colour[,] Recolour(Colour[,] sprite, Colour pipeColour)
     {
-        var pixels = (Rgba32[,])sprite.Clone();
+        var pixels = (Colour[,])sprite.Clone();
         for (var y = 0; y < SpriteSize; ++y)
         {
             for (var x = 0; x < SpriteSize; ++x)
@@ -343,7 +279,7 @@ static class Visualisation
         return pixels;
     }
 
-    static void DrawSprite(Image<Rgba32> canvas, Rgba32[,] sprite, int cellX, int cellY)
+    static void DrawSprite(Colour[,] canvas, Colour[,] sprite, int cellX, int cellY)
     {
         for (var y = 0; y < CellSize; ++y)
         {
@@ -354,12 +290,13 @@ static class Visualisation
         }
     }
 
-    static void DrawBar(Image<Rgba32> canvas, string phase, string time)
+    static void DrawBar(Colour[,] canvas, string phase, string time)
     {
-        var top = canvas.Height - BarHeight;
-        for (var y = top; y < canvas.Height; ++y)
+        var (width, height) = (canvas.GetLength(0), canvas.GetLength(1));
+        var top = height - BarHeight;
+        for (var y = top; y < height; ++y)
         {
-            for (var x = 0; x < canvas.Width; ++x)
+            for (var x = 0; x < width; ++x)
             {
                 canvas[x, y] = BarColour;
             }
@@ -367,12 +304,12 @@ static class Visualisation
 
         var textTop = top + (BarHeight - PixelFont.Height * TextScale) / 2;
         DrawText(canvas, phase, TextMargin, textTop);
-        DrawText(canvas, time, canvas.Width - TextMargin - TextWidth(time), textTop);
+        DrawText(canvas, time, width - TextMargin - TextWidth(time), textTop);
     }
 
     static int TextWidth(string text) => (text.Sum(PixelFont.Advance) - 1) * TextScale;
 
-    static void DrawText(Image<Rgba32> canvas, string text, int left, int top)
+    static void DrawText(Colour[,] canvas, string text, int left, int top)
     {
         foreach (var c in text)
         {
